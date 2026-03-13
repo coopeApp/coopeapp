@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CoopeApp Web</title>
+    <style>
+        :root { --main: #0d335d; --sec: #339933; --acc: #cc6600; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f4f7f6; margin: 0; padding: 0; display: flex; justify-content: center; }
+        .screen { display: none; padding: 20px; flex-direction: column; align-items: center; width: 100%; max-width: 500px; }
+        .active { display: flex; }
+        header { background: white; width: 100%; text-align: center; padding: 15px 0; font-weight: bold; font-size: 22px; border-bottom: 3px solid var(--main); margin-bottom: 20px; }
+        input, select, textarea, .btn { width: 100%; padding: 14px; margin: 8px 0; border-radius: 8px; border: 1px solid #ccc; font-size: 16px; box-sizing: border-box; }
+        .btn { border: none; color: white; cursor: pointer; font-weight: bold; }
+        .btn-blue { background: var(--main); }
+        .btn-green { background: var(--sec); }
+        .btn-orange { background: var(--acc); }
+        .card { background: white; padding: 15px; border-radius: 10px; margin-bottom: 10px; width: 100%; box-shadow: 0 2px 4px rgba(0,0,0,0.1); border-left: 5px solid var(--acc); }
+    </style>
+</head>
+<body>
+
+    <div id="login" class="screen active">
+        <header>ACCESO COOPERATIVA</header>
+        <input type="text" id="nom" placeholder="Nombre completo">
+        <input type="email" id="cor" placeholder="Correo para comprobantes">
+        <button class="btn btn-blue" onclick="entrar()">ENTRAR</button>
+    </div>
+
+    <div id="menu" class="screen">
+        <header>MENÚ</header>
+        <button class="btn btn-green" onclick="show('posturas')">1. REGISTRAR POSTURA</button>
+        <button class="btn btn-blue" onclick="show('buscar')">2. BUSCAR PATENTE</button>
+        <button class="btn btn-orange" onclick="show('inspeccion')">3. NUEVA INSPECCIÓN</button>
+    </div>
+
+    <div id="posturas" class="screen">
+        <header>POSTURAS</header>
+        <input type="text" id="p_ppu" placeholder="PATENTE (PPU)">
+        <select id="p_jornada"><option>AM</option><option>PM</option></select>
+        <select id="p_serv"><option>422c</option><option>486</option><option>415e</option></select>
+        <input type="number" id="p1" placeholder="Pasajeros P1">
+        <textarea id="p_obs" placeholder="Observaciones"></textarea>
+        <button class="btn btn-green" id="btn_p" onclick="enviarPostura()">ENVIAR REGISTRO</button>
+        <button class="btn btn-blue" onclick="show('menu')">VOLVER</button>
+    </div>
+
+    <div id="buscar" class="screen">
+        <header>BÚSQUEDA</header>
+        <input type="text" id="b_ppu" placeholder="PATENTE">
+        <button class="btn btn-blue" onclick="buscarPPU()">BUSCAR</button>
+        <div id="resultado" style="width:100%; padding:10px; white-space: pre-wrap;"></div>
+        <button class="btn btn-blue" onclick="show('menu')">VOLVER</button>
+    </div>
+
+    <div id="inspeccion" class="screen">
+        <header>INSPECCIÓN</header>
+        <input type="text" id="i_ppu" placeholder="PATENTE">
+        <div id="items-container" style="width:100%;"></div>
+        <button class="btn btn-green" id="btn_i" onclick="enviarInspeccion()">GUARDAR REVISIÓN</button>
+        <button class="btn btn-blue" onclick="show('menu')">VOLVER</button>
+    </div>
+
+    <script>
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxHeQpc34rqx5brYfBC3LtTXlH4B-0bHUbX7gpAowGI3giJIzoJmilfro2rtsqVXszq/exec"; 
+        
+        const items = ["ASIENTO", "A/C PASAJ.", "A/C OPER.", "PUERTAS BUS", "ESPEJOS", "LIMPIEZA"];
+        const container = document.getElementById('items-container');
+        items.forEach(i => {
+            container.innerHTML += `<div class="card"><strong>${i}</strong><br>
+            <select id="est_${i}" style="width:45%"><option>Bueno</option><option>Malo</option></select>
+            <input type="text" id="obs_${i}" placeholder="Obs" style="width:50%; margin-left:2%"></div>`;
+        });
+
+        function show(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        function entrar() {
+            if(document.getElementById('nom').value && document.getElementById('cor').value) show('menu');
+            else alert("Ingresa tus datos");
+        }
+
+        async function enviarPostura() {
+            const btn = document.getElementById('btn_p');
+            btn.disabled = true;
+            const data = {
+                accion: "guardar_postura",
+                operador: document.getElementById('nom').value,
+                correo: document.getElementById('cor').value,
+                ppu: document.getElementById('p_ppu').value.toUpperCase(),
+                jornada: document.getElementById('p_jornada').value,
+                servicio: document.getElementById('p_serv').value,
+                pa1: document.getElementById('p1').value,
+                obs: document.getElementById('p_obs').value
+            };
+            try {
+                await fetch(SCRIPT_URL, { method: 'POST', mode: 'no-cors', body: JSON.stringify(data) });
+                alert("¡Enviado! Revisa tu correo.");
+                show('menu');
+            } catch(e) { alert("Error de red."); }
+            btn.disabled = false;
+        }
+
+        async function enviarInspeccion() {
+            const btn = document.getElementById('btn_i');
+            btn.disabled = true;
+            let lista = [];
+            items.forEach(i => {
+                lista.push(document.getElementById(`est_${i}`).value);
+                lista.push(document.getElementById(`obs_${i}`).value);
+            });
+            const data = {
+                accion: "guardar_inspeccion",
+                ppu: document.getElementById('i_ppu').value.toUpperCase(),
+                operador: document.getElementById('nom').value,
+                datos_lista: lista
+            };
+            try {
+                await fetch(SCRIPT_URL, { method: 'POST', mode: 'no-cors', body: JSON.stringify(data) });
+                alert("Inspección guardada.");
+                show('menu');
+            } catch(e) { alert("Error."); }
+            btn.disabled = false;
+        }
+
+        async function buscarPPU() {
+            const res = document.getElementById('resultado');
+            const ppu = document.getElementById('b_ppu').value.toUpperCase();
+            res.innerText = "Buscando...";
+            try {
+                const resp = await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ accion: "buscar", ppu: ppu }) });
+                const d = await resp.json();
+                res.innerText = d.encontrado ? `Fecha: ${d.fecha}\nOperador: ${d.operador}\n\nDetalles:\n${d.detalles}` : "Sin datos.";
+            } catch(e) { res.innerText = "Error o PPU inexistente."; }
+        }
+    </script>
+</body>
+</html>
